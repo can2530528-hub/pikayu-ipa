@@ -1,0 +1,70 @@
+name: Xiangqi
+
+options:
+  bundleIdPrefix: com.local
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+    CLANG_CXX_LANGUAGE_STANDARD: "c++17"
+    CLANG_CXX_LIBRARY: "libc++"
+    GCC_ENABLE_CPP_EXCEPTIONS: NO
+    GCC_ENABLE_CPP_RTTI: NO
+    ENABLE_BITCODE: NO
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+
+targets:
+  Xiangqi:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+
+    sources:
+      - path: Sources
+      - path: Engine
+        excludes:
+          - "main.cpp"
+          - "Makefile"
+          - "universal"
+
+    resources:
+      - path: Resources
+
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.local.xiangqi
+        PRODUCT_NAME: Xiangqi
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_OBJC_BRIDGING_HEADER: Sources/PikafishBridge.h
+        HEADER_SEARCH_PATHS:
+          - $(SRCROOT)/Engine
+        GCC_PREPROCESSOR_DEFINITIONS:
+          - $(inherited)
+          - NDEBUG=1
+          - USE_NEON=1
+          - USE_PREFETCH=1
+        OTHER_CPLUSPLUSFLAGS:
+          - $(inherited)
+          - "-fno-exceptions"
+          - "-fno-rtti"
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGNING_ALLOWED: NO
+
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: 象棋AI
+        CFBundleShortVersionString: "1.0"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        UIRequiredDeviceCapabilities:
+          - arm64
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIApplicationSupportsIndirectInputEvents: true

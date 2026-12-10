@@ -1,0 +1,66 @@
+name: build-ipa
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 40
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 准备 NNUE 权重
+        run: |
+          mkdir -p Resources
+          if [ ! -s Resources/pikafish.nnue ]; then
+            curl -L --retry 3 --max-time 600 -o Resources/pikafish.nnue \
+              https://github.com/official-pikafish/Networks/releases/download/master-net/pikafish.nnue
+          fi
+          ls -lh Resources/
+
+      - name: 安装 XcodeGen
+        run: brew install xcodegen
+
+      - name: 生成 Xcode 工程
+        run: xcodegen generate
+
+      - name: 编译（不签名）
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project Xiangqi.xcodeproj \
+            -target Xiangqi \
+            -configuration Release \
+            -sdk iphoneos \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            -derivedDataPath build \
+            | tee build.log | tail -n 60
+
+      - name: 打包 unsigned IPA
+        run: |
+          APP=$(find build -name "Xiangqi.app" -type d | head -1)
+          echo "APP=$APP"
+          if [ -z "$APP" ]; then echo "找不到 .app，编译失败"; exit 1; fi
+          rm -rf Payload Xiangqi-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry Xiangqi-unsigned.ipa Payload
+          ls -lh Xiangqi-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Xiangqi-unsigned-ipa
+          path: Xiangqi-unsigned.ipa
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
