@@ -1,4 +1,4 @@
-name: build-ipa
+﻿name: build-ipa
 
 on:
   push:
@@ -23,7 +23,7 @@ jobs:
 
   build:
     needs: env-check
-    runs-on: macos-14
+    runs-on: macos-13
     timeout-minutes: 40
 
     steps:
