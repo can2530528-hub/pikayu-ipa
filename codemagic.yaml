@@ -1,0 +1,55 @@
+# Codemagic 备用构建（GitHub Actions 的 macOS runner 不可用时的替代方案）
+# 用法：codemagic.io 用 GitHub 登录 → Add application → 选这个仓库 → 会自动识别本文件
+# 免费额度以 Codemagic 页面为准（macOS 机器按分钟计）
+
+workflows:
+  xiangqi-unsigned-ipa:
+    name: Xiangqi unsigned IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+
+    environment:
+      xcode: latest
+      vars:
+        XCODE_PROJECT: Xiangqi.xcodeproj
+        XCODE_TARGET: Xiangqi
+
+    scripts:
+      - name: 打印工具链
+        script: |
+          sw_vers
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version || true
+
+      - name: 安装 XcodeGen
+        script: brew install xcodegen
+
+      - name: 生成 Xcode 工程
+        script: xcodegen generate
+
+      - name: 编译（不签名）
+        script: |
+          set -o pipefail
+          xcodebuild \
+            -project "$XCODE_PROJECT" \
+            -target "$XCODE_TARGET" \
+            -configuration Release \
+            -sdk iphoneos \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            -derivedDataPath build 2>&1 | tee build.log | tail -n 80
+
+      - name: 打包 unsigned IPA
+        script: |
+          APP=$(find build -name "Xiangqi.app" -type d | head -1)
+          echo "APP=$APP"
+          [ -n "$APP" ] || { echo "找不到 .app，编译失败"; exit 1; }
+          rm -rf Payload Xiangqi-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry Xiangqi-unsigned.ipa Payload
+          ls -lh Xiangqi-unsigned.ipa
+
+    artifacts:
+      - Xiangqi-unsigned.ipa
+      - build.log
