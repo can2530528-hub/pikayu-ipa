@@ -5,12 +5,35 @@ on:
     branches: [main, master]
   workflow_dispatch:
 
+concurrency:
+  group: ipa-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
+  # 免费额度 job：用来判断 Actions 到底能不能跑、macOS 额度是否可用
+  env-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 基础连通性
+        run: |
+          echo "Actions 可以正常运行"
+          uname -a
+          echo "repo=${{ github.repository }} ref=${{ github.ref }}"
+
   build:
+    needs: env-check
     runs-on: macos-14
     timeout-minutes: 40
 
     steps:
+      - name: 打印 runner 信息（若这一步后无输出，就是 macOS 额度/策略问题）
+        run: |
+          sw_vers
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version || true
+          df -h /
+
       - uses: actions/checkout@v4
 
       - name: 准备 NNUE 权重
@@ -39,7 +62,7 @@ jobs:
             ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             -derivedDataPath build \
-            | tee build.log | tail -n 60
+            | tee build.log | tail -n 80
 
       - name: 打包 unsigned IPA
         run: |
